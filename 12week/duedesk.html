@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DueDesk (듀데스크) — 대학생 과제 마감 관리</title>
+<style>
+:root{--bg:#f4f6fb;--ink:#16233a;--muted:#52637b;--line:#dce4f0;--blue:#2049c8;--navy:#14264b;--soft:#eaf0ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Malgun Gothic","Noto Sans CJK KR",sans-serif}
+.shell{width:min(1120px,calc(100% - 48px));margin:auto}header{background:var(--navy);color:white;padding:20px 0 30px}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:800;letter-spacing:-.03em}.brand:before{content:"✓";display:inline-grid;place-items:center;background:#a9baff;color:var(--navy);width:27px;height:27px;border-radius:7px;margin-right:9px}.tag{color:#d3dfff;font-size:13px}
+h1{font-size:clamp(28px,4vw,44px);margin:18px 0 3px;line-height:1.28;letter-spacing:-.055em}header p{color:#d8e1f8;margin:0}
+main{padding:22px 0 32px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:13px}.stat{padding:10px 15px;color:var(--muted);font-size:13px}.stat strong{display:block;color:var(--ink);font-size:25px;line-height:1.3}.stat:first-child{background:var(--soft);border-color:#c7d5ff}.stat:first-child strong{color:var(--blue)}
+.grid{display:grid;grid-template-columns:minmax(260px,.9fr) minmax(0,1.7fr);gap:16px;align-items:start}.panel{padding:17px 19px}h2{font-size:19px;letter-spacing:-.03em;margin:0 0 10px}h3{font-size:14px;color:var(--muted);margin:13px 0 3px}
+label{display:block;font-size:13px;font-weight:700;margin-top:9px}input{width:100%;min-width:0;margin-top:4px;padding:8px 10px;border:1px solid #b9c7db;border-radius:7px;background:white;color:var(--ink);font:inherit;font-size:14px;min-height:39px}
+button{border:0;border-radius:7px;cursor:pointer;font:inherit;font-weight:700}button:focus-visible,input:focus-visible{outline:3px solid #4068ef;outline-offset:2px}
+.primary{margin-top:12px;background:var(--blue);color:white;width:100%;padding:8px}.outline{background:white;color:var(--blue);border:1px solid #b5c6f9;padding:6px 9px;font-size:12px}.outline:hover{background:var(--soft)}.primary:hover{background:#193aa4}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}.toolbar h2{margin:0}
+.hint{font-size:12px;color:var(--muted);margin:7px 0}.message{min-height:17px;margin:6px 0 0;font-size:12px;color:#254484}.message.err{color:#a52619}.empty{color:var(--muted);padding:10px 0;font-size:13px}
+ul{list-style:none;padding:0;margin:0}.task{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0}.taskinfo{min-width:0}.taskname{font-size:14px;font-weight:800;overflow-wrap:anywhere}.meta{font-size:12px;color:var(--muted);margin-top:1px}
+.badge{display:inline-block;border-radius:5px;padding:1px 6px;background:var(--soft);color:#2247b4;font-size:11px;font-weight:800;margin-left:6px}.urgent{background:#fff0df;color:#884200}.overdue{background:#fde7e4;color:#9a2519}.done{background:#e4f5ed;color:#166247}
+.actions{display:flex;align-items:center;gap:5px;flex-shrink:0}.del{background:transparent;color:#7e3541;padding:6px;font-size:12px}.del:hover{background:#fde7e4}.foot{color:var(--muted);font-size:12px;margin-top:11px}
+@media(max-width:700px){.shell{width:calc(100% - 28px)}.grid{grid-template-columns:1fr}.panel{padding:14px}.stat{padding:8px}.stats{gap:7px}.tag{font-size:11px}.toolbar{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><div class="shell">
+  <div class="mast"><span class="brand">DueDesk · 듀데스크</span><span class="tag">대학생 과제 마감 관리</span></div>
+  <h1>오늘, 무엇부터 할까?</h1><p>흩어진 과제 마감을 한곳에 모으고 가까운 마감부터 챙기세요.</p>
+</div></header>
+<main class="shell">
+  <div class="stats" aria-label="과제 현황">
+    <div class="stat">진행 중<strong id="openCount">0</strong></div>
+    <div class="stat">오늘 마감<strong id="todayCount">0</strong></div>
+    <div class="stat">완료<strong id="doneCount">0</strong></div>
+  </div>
+  <div class="grid">
+    <section class="panel" aria-labelledby="addTitle"><h2 id="addTitle">새 과제 등록</h2>
+      <form id="taskForm" novalidate>
+        <label>과제명 <input id="taskName" maxlength="70" required placeholder="예: 웹프로그래밍 발표 자료"></label>
+        <label>과목명 (선택) <input id="course" maxlength="40" placeholder="예: 웹프로그래밍"></label>
+        <label>마감일 <input id="due" type="date" required></label>
+        <button class="primary" type="submit">과제 추가</button>
+        <p class="message" id="message" role="status"></p>
+      </form>
+    </section>
+    <section class="panel" aria-labelledby="listTitle">
+      <div class="toolbar"><h2 id="listTitle">내 과제</h2><button class="outline" id="demo" type="button">시연용 예시 3개 추가</button></div>
+      <p class="hint">진행 중인 과제는 마감일이 빠른 순서로 표시됩니다.</p>
+      <h3>진행 중</h3><ul id="openList"></ul>
+      <h3>완료</h3><ul id="doneList"></ul>
+      <p class="message" id="listMessage" role="status"></p>
+    </section>
+  </div>
+  <p class="foot" id="saveNote">과제는 현재 브라우저에만 저장됩니다. 기기 간에 동기화되지 않습니다.</p>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const key = 'gwaje-first-v1';
+const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+let tasks = [];
+try {
+  const stored = JSON.parse(localStorage.getItem(key) || '[]');
+  if (Array.isArray(stored)) tasks = stored.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.due));
+} catch (_) {
+  $('saveNote').textContent = '저장 데이터를 읽을 수 없습니다. 현재 화면에서 새 과제를 등록할 수 있습니다.';
+}
+function save(){
+  try {
+    localStorage.setItem(key, JSON.stringify(tasks));
+    $('saveNote').textContent = '과제는 현재 브라우저에만 저장됩니다. 기기 간에 동기화되지 않습니다.';
+  } catch (_) {
+    $('saveNote').textContent = '이 브라우저에서 저장할 수 없어 새로고침하면 변경 내용이 사라질 수 있습니다.';
+  }
+}
+function dateAfter(offset = 0){
+  const t = new Date();
+  t.setDate(t.getDate() + offset);
+  return [t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-');
+}
+function dayIndex(str){
+  const date = new Date(str + 'T00:00:00Z');
+  return date.getTime()/86400000;
+}
+function status(text, error = false){
+  $('message').textContent = text;
+  $('message').classList.toggle('err',error);
+}
+function row(task,today){
+  const li = document.createElement('li'); li.className = 'task';
+  const info = document.createElement('div'); info.className = 'taskinfo';
+  const name = document.createElement('div'); name.className = 'taskname'; name.textContent = task.name;
+  const meta = document.createElement('div'); meta.className = 'meta';
+  meta.textContent = (task.course ? task.course+' · ' : '') + task.due;
+  const badge = document.createElement('span'); badge.className = 'badge';
+  const d = dayIndex(task.due) - dayIndex(today);
+  if(task.done){badge.textContent = '완료'; badge.classList.add('done');}
+  else if(d < 0){badge.textContent = Math.abs(d)+'일 지남'; badge.classList.add('overdue');}
+  else if(d === 0){badge.textContent = '오늘 마감'; badge.classList.add('urgent');}
+  else{badge.textContent = 'D−'+d; if(d <= 2) badge.classList.add('urgent');}
+  meta.append(badge); info.append(name,meta);
+  const actions = document.createElement('div'); actions.className = 'actions';
+  const toggle = document.createElement('button'); toggle.className = 'outline'; toggle.type = 'button';
+  toggle.textContent = task.done ? '되돌리기' : '완료';
+  toggle.setAttribute('aria-label',task.name+' '+toggle.textContent);
+  toggle.addEventListener('click',()=>{
+    task.done = !task.done; save(); render();
+    document.getElementById('toggle-'+task.id)?.focus();
+    $('listMessage').textContent = task.done ? '완료 목록으로 옮겼습니다.' : '진행 중 목록으로 옮겼습니다.';
+  });
+  toggle.id = 'toggle-'+task.id;
+  const del = document.createElement('button'); del.className = 'del'; del.type = 'button'; del.textContent = '삭제';
+  del.setAttribute('aria-label',task.name+' 삭제');
+  del.addEventListener('click',()=>{
+    if(!window.confirm('이 과제를 삭제할까요?')) return;
+    tasks = tasks.filter(t => t.id !== task.id); save(); render();
+    $('demo').focus(); $('listMessage').textContent = '과제를 삭제했습니다.';
+  });
+  actions.append(toggle,del); li.append(info,actions); return li;
+}
+function render(){
+  const today = dateAfter();
+  const sorted = tasks.slice().sort((a,b)=>a.due.localeCompare(b.due));
+  const active = sorted.filter(t=>!t.done), done = sorted.filter(t=>t.done);
+  $('openCount').textContent = active.length;
+  $('todayCount').textContent = active.filter(t=>t.due===today).length;
+  $('doneCount').textContent = done.length;
+  for(const [id,list] of [['openList',active],['doneList',done]]){
+    const el = $(id); el.replaceChildren(...list.map(t=>row(t,today)));
+    if(!list.length){const li = document.createElement('li'); li.className='empty'; li.textContent=id==='openList'?'진행 중인 과제가 없습니다.':'완료한 과제가 없습니다.'; el.append(li);}
+  }
+}
+$('taskForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const name = $('taskName').value.trim(), course = $('course').value.trim(), due = $('due').value;
+  if(!name){status('과제명을 입력해 주세요.',true); $('taskName').focus(); return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(due) || !Number.isFinite(dayIndex(due))){status('올바른 마감일을 선택해 주세요.',true); $('due').focus(); return;}
+  tasks.push({id:makeId(),name,course,due,done:false});
+  save(); render(); $('taskForm').reset(); status('과제를 추가했습니다.'); $('taskName').focus();
+});
+$('demo').addEventListener('click',()=>{
+  const examples = [['영어 에세이 초안','영어회화',5],['웹프로그래밍 발표 자료','웹프로그래밍',0],['마케팅 사례 조사','마케팅원론',2]];
+  let n = 0;
+  for(const [name,course,offset] of examples){
+    const due = dateAfter(offset);
+    if(tasks.some(t=>t.example===name)) continue;
+    tasks.push({id:makeId(),name,course,due,done:false,example:name}); n++;
+  }
+  save(); render(); $('listMessage').textContent = n ? `시연용 과제 ${n}개를 추가했습니다.` : '시연용 예시가 이미 등록되어 있습니다.';
+});
+render();
+window.addEventListener('focus',render);
+</script>
+</body>
+</html>
